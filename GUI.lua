@@ -120,7 +120,7 @@ local function GetUpgradeLevelList(trackName)
     return levels
 end
 
-local function CreateUpgradeDropdowns()
+local function CreateUpgradeDropdowns(onChange)
     local trackDropdown = AceGUI:Create("Dropdown")
     local levelDropdown = AceGUI:Create("Dropdown")
 
@@ -137,6 +137,7 @@ local function CreateUpgradeDropdowns()
         levelDropdown:SetList(GetUpgradeLevelList(trackName))
         levelDropdown:SetValue(selectedLevel)
         SetSelectedUpgrade(trackName, selectedLevel)
+        onChange()
     end
 
     trackDropdown:SetLabel(L["Upgrade Track"])
@@ -152,6 +153,7 @@ local function CreateUpgradeDropdowns()
     levelDropdown:SetCallback("OnValueChanged", function(widget, event, key)
         if key then
             SetSelectedUpgrade(ItemExporter.selectedUpgradeTrack, key)
+            onChange()
         end
     end)
 
@@ -186,7 +188,7 @@ local function CreateExportGroupingDropdown()
     return dropdown
 end
 
-local function CreateItemLevelOverrideControls()
+local function CreateItemLevelOverrideControls(onChange)
     local checkbox = AceGUI:Create("CheckBox")
     local editBox = AceGUI:Create("EditBox")
 
@@ -199,6 +201,7 @@ local function CreateItemLevelOverrideControls()
             ItemExporter.itemLevelOverride = nil
         end
 
+        onChange()
         return ItemExporter.itemLevelOverride
     end
 
@@ -208,6 +211,7 @@ local function CreateItemLevelOverrideControls()
     checkbox:SetCallback("OnValueChanged", function(widget, event, value)
         ItemExporter.itemLevelOverrideEnabled = value and true or false
         editBox:SetDisabled(not ItemExporter.itemLevelOverrideEnabled)
+        onChange()
     end)
 
     editBox:SetLabel(L["Item Level"])
@@ -321,13 +325,33 @@ end
 local function DrawSelectedTab(container, group, raids, dungeons, tierset)
     container:ReleaseChildren()
 
-    local trackDropdown, levelDropdown = CreateUpgradeDropdowns()
-    local itemLevelOverrideCheckbox, itemLevelOverrideEditBox = CreateItemLevelOverrideControls()
+    local worldcoreCheckbox
+    if ItemExporter.worldcoreMyth and (group == "all" or group == "raids") then
+        worldcoreCheckbox = CreateCheckbox(L["Myth 9/6 (389) for Echo of Archaedas and Xal'atath at Myth 6/6"])
+        worldcoreCheckbox:SetFullWidth(true)
+        worldcoreCheckbox:SetCallback("OnValueChanged", function(_, _, value)
+            ItemExporter.useWorldcoreMyth = value
+        end)
+    end
+
+    local function RefreshWorldcoreOption()
+        if worldcoreCheckbox then
+            local available = ItemExporter:CanUseWorldcoreMyth()
+            worldcoreCheckbox:SetDisabled(not available)
+            worldcoreCheckbox:SetValue(available and ItemExporter.useWorldcoreMyth)
+        end
+    end
+
+    local trackDropdown, levelDropdown = CreateUpgradeDropdowns(RefreshWorldcoreOption)
+    local itemLevelOverrideCheckbox, itemLevelOverrideEditBox = CreateItemLevelOverrideControls(RefreshWorldcoreOption)
 
     container:AddChild(trackDropdown)
     container:AddChild(levelDropdown)
     container:AddChild(itemLevelOverrideCheckbox)
     container:AddChild(itemLevelOverrideEditBox)
+    if worldcoreCheckbox then
+        container:AddChild(worldcoreCheckbox)
+    end
     container:AddChild(CreateExportGroupingDropdown())
 
     contentCheckboxes = {}

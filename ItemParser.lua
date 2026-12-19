@@ -18,85 +18,9 @@ ItemExporter.armorTypes = {
     INVTYPE_TRINKET,
 }
 
-ItemExporter.UpgradeTrackOrder = {
-    "Adventurer",
-    "Veteran",
-    "Champion",
-    "Hero",
-    "Myth",
-}
-
-ItemExporter.UpgradeTracks = {
-    Adventurer = {
-        name = "Adventurer",
-        levels = {
-            {level = 1, max = 6, bonusID = 12817, itemLevel = 266},
-            {level = 2, max = 6, bonusID = 12818, itemLevel = 269},
-            {level = 3, max = 6, bonusID = 12819, itemLevel = 272},
-            {level = 4, max = 6, bonusID = 12820, itemLevel = 276},
-            {level = 5, max = 6, bonusID = 12821, itemLevel = 279},
-            {level = 6, max = 6, bonusID = 12822, itemLevel = 282},
-        },
-    },
-    Veteran = {
-        name = "Veteran",
-        levels = {
-            {level = 1, max = 6, bonusID = 12825, itemLevel = 279},
-            {level = 2, max = 6, bonusID = 12826, itemLevel = 282},
-            {level = 3, max = 6, bonusID = 12827, itemLevel = 285},
-            {level = 4, max = 6, bonusID = 12828, itemLevel = 289},
-            {level = 5, max = 6, bonusID = 12829, itemLevel = 292},
-            {level = 6, max = 6, bonusID = 12830, itemLevel = 295},
-        },
-    },
-    Champion = {
-        name = "Champion",
-        levels = {
-            {level = 1, max = 6, bonusID = 12833, itemLevel = 292},
-            {level = 2, max = 6, bonusID = 12834, itemLevel = 295},
-            {level = 3, max = 6, bonusID = 12835, itemLevel = 298},
-            {level = 4, max = 6, bonusID = 12836, itemLevel = 302},
-            {level = 5, max = 6, bonusID = 12837, itemLevel = 305},
-            {level = 6, max = 6, bonusID = 12838, itemLevel = 308},
-        },
-    },
-    Hero = {
-        name = "Hero",
-        levels = {
-            {level = 1, max = 6, bonusID = 12841, itemLevel = 305},
-            {level = 2, max = 6, bonusID = 12842, itemLevel = 308},
-            {level = 3, max = 6, bonusID = 12843, itemLevel = 311},
-            {level = 4, max = 6, bonusID = 12844, itemLevel = 315},
-            {level = 5, max = 6, bonusID = 12845, itemLevel = 318},
-            {level = 6, max = 6, bonusID = 12846, itemLevel = 321},
-        },
-    },
-    Myth = {
-        name = "Myth",
-        levels = {
-            {level = 1, max = 6, bonusID = 12849, itemLevel = 318},
-            {level = 2, max = 6, bonusID = 12850, itemLevel = 321},
-            {level = 3, max = 6, bonusID = 12851, itemLevel = 324},
-            {level = 4, max = 6, bonusID = 12852, itemLevel = 328},
-            {level = 5, max = 6, bonusID = 12853, itemLevel = 331},
-            {level = 6, max = 6, bonusID = 12854, itemLevel = 334},
-        },
-    },
-}
-
-ItemExporter.selectedUpgradeTrack = "Myth"
-ItemExporter.selectedUpgradeLevel = 6
-ItemExporter.selectedUpgradeBonusID = 12854
 ItemExporter.selectedExportGrouping = "slot"
 ItemExporter.itemLevelOverrideEnabled = false
 ItemExporter.itemLevelOverride = nil
-
-ItemExporter.SeasonBonusIDs = {
-    quality = 4786,
-    mythicTag = 4800,
-    catalyst = 13662,
-    socket = 13750,
-}
 
 ItemExporter.ExportGroupingOrder = {
     "slot",
@@ -228,46 +152,51 @@ local function AddBonusID(bonusIDs, bonusID)
     end
 end
 
-local function GetSocketBonusIDs(item)
-    if item.filterType == "ring1" or item.filterType == "neck" then
-        return {ItemExporter.SeasonBonusIDs.socket}
-    end
-
-    return nil
+function ItemExporter:CanUseWorldcoreMyth()
+    return self.worldcoreMyth
+        and self.selectedUpgradeTrack == "Myth"
+        and self.selectedUpgradeLevel == #self.UpgradeTracks.Myth.levels
+        and not GetItemLevelOverride()
 end
 
-local function GetBaseBonusIDs(item)
-    local bonusIDs = {}
-
-    if catalystFilterTypes[item.filterType] then
-        if not GetItemLevelOverride() then
-            AddBonusID(bonusIDs, ItemExporter.selectedUpgradeBonusID)
-        end
-
-        AddBonusID(bonusIDs, ItemExporter.SeasonBonusIDs.catalyst)
-    else
-        AddBonusID(bonusIDs, ItemExporter.SeasonBonusIDs.quality)
-
-        local socketBonusIDs = GetSocketBonusIDs(item)
-        if socketBonusIDs then
-            for _, bonusID in ipairs(socketBonusIDs) do
-                AddBonusID(bonusIDs, bonusID)
-            end
-        end
-
-        if not GetItemLevelOverride() then
-            AddBonusID(bonusIDs, ItemExporter.selectedUpgradeBonusID)
-        end
+local function GetUpgradeBonusID(item)
+    if GetItemLevelOverride() then
+        return nil
     end
 
-    return bonusIDs
+    local source = item.source
+    local worldcore = ItemExporter.worldcoreMyth
+    if ItemExporter.useWorldcoreMyth and ItemExporter:CanUseWorldcoreMyth()
+        and source and source.type == "raid"
+        and source.instanceID == worldcore.instanceID
+        and worldcore.encounters[source.encounterID]
+    then
+        return worldcore.bonusID
+    end
+
+    return ItemExporter.selectedUpgradeBonusID
 end
 
 local function CreateBonusString(item)
-    local bonusIDs = GetBaseBonusIDs(item)
-    local bonusString = table.concat(bonusIDs, "/")
+    local bonusIDs = {}
+    local upgrade = GetUpgradeBonusID(item)
+    local season = ItemExporter.SeasonBonusIDs
 
-    return bonusString
+    if catalystFilterTypes[item.filterType] then
+        AddBonusID(bonusIDs, upgrade)
+        AddBonusID(bonusIDs, season.catalyst)
+    else
+        -- Adventurer carries its own rare quality. Avoid adding epic as well.
+        if not upgrade or ItemExporter.selectedUpgradeTrack ~= "Adventurer" then
+            AddBonusID(bonusIDs, season.quality)
+        end
+        if item.filterType == "ring1" or item.filterType == "neck" then
+            AddBonusID(bonusIDs, season.socket)
+        end
+        AddBonusID(bonusIDs, upgrade)
+    end
+
+    return table.concat(bonusIDs, "/")
 end
 
 local function GetSlotOrder(item)
@@ -499,13 +428,10 @@ function ItemExporter.GetItemsForSelectedInstances(selectedDungeons, selectedBos
     local pendingItemLoads = 0
     local collectionComplete = false
     local classFilter, specFilter = EJ_GetLootFilter()
-    local slotFilter = EJ_GetSlotFilter and EJ_GetSlotFilter()
+    local slotFilter = C_EncounterJournal.GetSlotFilter()
     local classID, specID = ClassSpecInfo.classID, ClassSpecInfo.specID
 
-    if EJ_ResetLootFilter then
-        EJ_ResetLootFilter()
-    end
-
+    C_EncounterJournal.ResetSlotFilter()
     EJ_SetLootFilter(classID, specID)
 
     local function ExportWhenReady()
@@ -573,11 +499,18 @@ function ItemExporter.GetItemsForSelectedInstances(selectedDungeons, selectedBos
 
     for _, boss in ipairs(selectedBosses) do
         EJ_SelectInstance(boss.instanceID)
+        -- Dungeon difficulty 23 is invalid for raids. Normal covers both
+        -- The Worldcore and The Gearhold, including their shared loot tables.
+        if EJ_IsValidInstanceDifficulty(14) then
+            EJ_SetDifficulty(14)
+        end
         EJ_SelectEncounter(boss.encounterID)
 
         for i = 1, EJ_GetNumLoot() do
             AddItemData(C_EncounterJournal.GetLootInfoByIndex(i), {
                 type = "raid",
+                instanceID = boss.instanceID,
+                encounterID = boss.encounterID,
                 raidName = boss.raidName,
                 bossName = boss.bossName,
                 sourceOrder = boss.sourceOrder,
@@ -589,7 +522,7 @@ function ItemExporter.GetItemsForSelectedInstances(selectedDungeons, selectedBos
     if ItemExporter:GetCurrentClass() == classID then
         for _, tierset in ipairs(selectedTierset) do
             for slot = 1, 15 do
-                for _, itemInfo in ipairs(C_TransmogSets.GetSourcesForSlot(tierset.setID, slot)) do
+                for _, itemInfo in ipairs(C_TransmogSets.GetSourcesForSlot(tierset.setID, slot) or {}) do
                     AddItemData(itemInfo, {
                         type = "tierset",
                         tierName = tierset.name,
@@ -603,9 +536,7 @@ function ItemExporter.GetItemsForSelectedInstances(selectedDungeons, selectedBos
     end
 
     EJ_SetLootFilter(classFilter, specFilter)
-    if slotFilter and EJ_SetSlotFilter then
-        EJ_SetSlotFilter(slotFilter)
-    end
+    C_EncounterJournal.SetSlotFilter(slotFilter)
     ItemExporter:ReEnableEJ()
 
     collectionComplete = true
