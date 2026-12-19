@@ -154,15 +154,18 @@ ItemExporter.SpecializationStats = {
 
 
 function ItemExporter:GetCurrentSpecialization()
-    local specID = (GetSpecializationInfo(GetSpecialization()))
-    return specID
+    local getSpec = C_SpecializationInfo.GetSpecialization or GetSpecialization
+    local getInfo = C_SpecializationInfo.GetSpecializationInfo or GetSpecializationInfo
+    local index = getSpec()
+    return index and getInfo(index) or 0
 end
 
 function ItemExporter:GetSpecializationsByClassID(classID)
     local specNames = {[0] = "All Specializations"}
 
-    for key in pairs(self.Specializations[classID] or {}) do
-        specNames[key] = GetSpecializationNameForSpecID(key)
+    for key, fallbackName in pairs(self.Specializations[classID] or {}) do
+        local _, name = GetSpecializationInfoByID(key)
+        specNames[key] = name or fallbackName
     end
 
     return specNames
