@@ -65,8 +65,8 @@ jobs:
         with:
           args: ${{ inputs.destination == 'preview' && '-d' || '' }} -p ${{ steps.targets.outputs.cf }} -a ${{ steps.targets.outputs.wago }}
         env:
-          # Keep generated release notes on the hosting sites only.
-          ZIPOPT: "-x *.md @"
+          # Keep release notes and bundled library development files out of the ZIP.
+          ZIPOPT: "-x *.[mM][dD] */tests/* @"
           GITHUB_API_TOKEN: ${{ github.event_name == 'push' && github.token || '' }}
           CF_API_TOKEN: ${{ steps.targets.outputs.cf != '0' && secrets.CF_API_TOKEN || '' }}
           WAGO_API_TOKEN: ${{ steps.targets.outputs.wago != '0' && secrets.WAGO_API_TOKEN || '' }}
